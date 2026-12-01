@@ -297,7 +297,7 @@ async def download_and_compress(
             download_ig_media, url, uid, req_id, stop_event
         )
 
-        if result.get("aborted") or stop_event.is_set():
+        if result.get("aborted", None) or stop_event.is_set():
             raise asyncio.CancelledError("Download aborted by user")
 
         if not result["success"]:
