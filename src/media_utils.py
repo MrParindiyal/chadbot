@@ -497,6 +497,11 @@ async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
             content=f":x: Compressor timed out", view=SimpleLinkUi(url)
         )
 
+    except RuntimeError as e:
+        await interaction.edit_original_response(
+            content=f":x: {e}", view=SimpleLinkUi(url)
+        )
+
     except Exception as e:
         logger.exception(f"Failed to send the file. {str(e)[:100]}")
         await interaction.edit_original_response(
@@ -506,7 +511,13 @@ async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
     finally:
         logger.debug("Clearing the download directory of the request")
         download_directory = f"./data/downloads/raw/gallery_dl/{interaction.user.id}_{interaction.id}"
-        shutil.rmtree(download_directory)
+        if output_files:
+            for ftuple in output_files:
+                for fpath in ftuple:
+                    try:
+                        os.remove(fpath)
+                    except FileNotFoundError:
+                        pass
 
 async def download_and_compress_insta_posts(
     url: str,
