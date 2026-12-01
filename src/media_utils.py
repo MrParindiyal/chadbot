@@ -11,8 +11,6 @@ from typing import Callable, Awaitable
 import urllib.parse
 import yt_dlp
 from yt_dlp.utils import DownloadError
-import subprocess
-import shutil
 
 logger = logging.getLogger(__name__)
 
@@ -337,7 +335,7 @@ async def download_and_compress(
 # ============================ #
 # CODE BLOCK FOR INSTA POSTS
 # ============================ #
-def download_ig_photos(
+async def download_ig_photos(
     url: str,
     uid: int,
     interactionid: int,
@@ -350,13 +348,9 @@ def download_ig_photos(
     query_param = urllib.parse.parse_qs(parsed_url.query)
     target_index = query_param.get("img_index", [""])[0]
 
-    def _cancel_hook(d):
-        if stop_event and stop_event.is_set():
-            raise DownloadError("ABORTED_BY_USER")
-
     # the media_id and extension are filled up by gallery-dl's extractor for instagram
     filename_template = f"{uid}_" + "{media_id}" + f"_{interactionid}" + ".{extension}"
-    output_dir = f"./data/downloads/raw/gallery_dl/{uid}_{interactionid}"
+    output_dir = f"./data/downloads/raw/gallery_dl/"
     gdl_download = [
         "gallery-dl",
         "--filename", filename_template,
@@ -380,23 +374,69 @@ def download_ig_photos(
             "file_paths": filenames
         }
 
+    except asyncio.CancelledError:
+        logger.debug("download_ig_photos task was cancelled")
+        for part_file in glob.glob(
+                os.path.join(output_dir, f"{uid}_*_{interactionid}*")
+        ):
+            try:
+                logger.debug("Removing the cached/part files, if any")
+                os.remove(part_file)
+            except OSError:
+                logger.exception(f"Could not remove the file : {part_file}")
+                pass
+        raise
+    except RuntimeError as e:
+        raw_err = str(e)
+        logger.warning(f"gallery-dl failed for {url}: {raw_err}")
+        for part_file in glob.glob(
+                os.path.join(output_dir, f"{uid}_*_{interactionid}*")
+        ):
+            try:
+                logger.debug("Removing the cached/part files, if any")
+                os.remove(part_file)
+            except OSError:
+                logger.warning(f"Could not remove the file : {part_file}")
+                pass
+        if any(
+                keyword in raw_err.lower()
+                for keyword in ["no such file", "failed to load", "filenotfound"]
+        ):
+            error_msg = "Failed to resolve cookies.txt file path"
+        elif any(
+                keyword in raw_err.lower()
+                for keyword in ["http redirect", "login"]
+        ):
+            error_msg = (
+                "Post is private, age-restricted, or blocked by Instagram login."
+                "(Cookies are either invalidated or don't have sufficient auth)"
+            )
+        elif any(
+                keyword in raw_err.lower()
+                for keyword in ["404", "not found"]
+        ):
+            error_msg = (
+                "Post not found (it may have been deleted, or source is incorrect)."
+            )
+        elif any(
+                keyword in raw_err.lower()
+                for keyword in ["429", "retry", "too many requests"]
+        ):
+            error_msg = "Requests are being rate-limited. Try again later."
+        else:
+            error_msg = "Failed to download post. Check logs for more info."
+        return {"success": False, "aborted": False, "error": error_msg}
+
     except Exception as e:
         logger.exception("Exception raised while downloading insta post")
         for part_file in glob.glob(
             os.path.join(output_dir, f"{uid}_*_{interactionid}*")
         ):
             try:
-                logger.debug("Removing the cached files if any from the download directory")
+                logger.debug("Removing the cached/part files, if any")
                 os.remove(part_file)
             except OSError:
-                logger.exception("Could not remove the files")
-
-        if "ABORTED_BY_USER" in str(e):
-            return {
-                "success": False,
-                "aborted": True,
-                "error": "Aborted by user"
-            }
+                logger.exception(f"Could not remove the file: {part_file}")
 
         return {
             "success": False,
@@ -482,9 +522,8 @@ async def download_and_compress_insta_posts(
     async def _pipeline():
         nonlocal output_files
 
-        result = await asyncio.to_thread(
-            download_ig_photos, url, uid, req_id, stop_event
-        )
+        result = await download_ig_photos(url, uid, req_id, stop_event)
+
 
         if result.get("aborted") or stop_event.is_set():
             raise asyncio.CancelledError("Download aborted by user")
@@ -516,9 +555,9 @@ async def download_and_compress_insta_posts(
                         )
                 file_ext = os.path.splitext(raw_file)[1].lower().lstrip(".")
                 output_file_path = (
-                    f"./data/downloads/compressed/gallery_dl/{uid}_{req_id}/" +
-                    f"{uid}_{file_name}.compressed_{req_id}" +
-                    f".{file_ext}"
+                    f"./data/downloads/compressed/gallery_dl/"
+                    + f"{uid}_{file_name}.compressed_{req_id}"
+                    + f".{file_ext}"
                 )
 
                 # use existing compression algorithm for video file
@@ -543,10 +582,10 @@ async def download_and_compress_insta_posts(
         stop_event.set()
 
         # Remove raw and compressed files in case of failure
-        if output_files and os.path.exists(f"./data/downloads/raw/gallery_dl/{uid}_{req_id}"):
-            shutil.rmtree(f"./data/downloads/raw/gallery_dl/{uid}_{req_id}")
-            os.rmdir(f"./data/downloads/raw/gallery_dl/{uid}_{req_id}")
-        if os.path.exists(f"./data/downloads/compressed/gallery_dl/{uid}_{req_id}"):
-            shutil.rmtree(f"./data/downloads/compressed/gallery_dl/{uid}_{req_id}")
-            os.rmdir(f"./data/downloads/compressed/gallery_dl/{uid}_{req_id}")
+        if output_files:
+            for fpth in output_files:
+                try:
+                    os.remove(fpth)
+                except FileNotFoundError:
+                    pass
         raise
