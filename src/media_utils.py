@@ -361,13 +361,12 @@ async def download_ig_photos(
     ]
     try:
         logger.debug("Initializing gallery-dl subprocess")
-        gdl_sys_out = subprocess.run(gdl_download, check=True, capture_output=True)
+        gdl_sys_out = await run_cmd_cancellable(
+            gdl_download, stop_event=stop_event, capture_stdout=True, timeout=60
+        )
 
-        # gallery-dl returns the downloaded file paths in binary b''
-        # cleaning the output for return statement
-        filenames = [
-            line.decode('UTF-8').lstrip('# ') for line in gdl_sys_out.stdout.splitlines()
-        ]
+        # filenames returned in byte string with newlines
+        filenames = gdl_sys_out.decode('UTF-8').splitlines()
 
         return {
             "success": True,
