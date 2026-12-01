@@ -17,3 +17,6 @@ dependencies = [
     "urlextract>=1.10.0",
     "yt-dlp[curl-cffi,default]>=2026.10.26",
 ]
+
+[tool.black]
+target-version = ["py312"]
