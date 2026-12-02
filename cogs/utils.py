@@ -162,11 +162,7 @@ class Utility(commands.Cog):
                 logger.warning(
                     f"Task aborted! By @{author.display_name} in {message.guild.name} #{message.channel.name}"
                 )
-                await ack.edit(
-                    embed=create_media_embed(author, ":warning: Aborted by user", None),
-                    view=SimpleLinkUi(url),
-                    delete_after=15,
-                )
+                await ack.edit(delete_after=15)
             except asyncio.TimeoutError:
                 logger.warning(
                     f"Compressor timed out! {url} by @{author.display_name} in {message.guild.name} #{message.channel.name}"

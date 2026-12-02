@@ -252,10 +252,6 @@ async def bg_extractor(interaction: discord.Interaction, url: str):
         logger.warning(
             f"Task aborted! By @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
         )
-        await interaction.edit_original_response(
-            content=f":warning: Task aborted by user.",
-            view=SimpleLinkUi(url),
-        )
 
     except asyncio.TimeoutError:
         logger.warning(
@@ -332,6 +328,7 @@ async def download_and_compress(
             os.remove(raw_file)
         raise
 
+
 # ============================ #
 # CODE BLOCK FOR INSTA POSTS
 # ============================ #
@@ -340,7 +337,7 @@ async def download_ig_photos(
     uid: int,
     interactionid: int,
     stop_event: asyncio.Event | None,
-    output_dir: str = "./data/downloads/raw/gallery_dl"
+    output_dir: str = "./data/downloads/raw/gallery_dl",
 ) -> dict:
 
     os.makedirs(output_dir, exist_ok=True)
@@ -351,6 +348,8 @@ async def download_ig_photos(
     # the media_id and extension are filled up by gallery-dl's extractor for instagram
     filename_template = f"{uid}_" + "{media_id}" + f"_{interactionid}" + ".{extension}"
     output_dir = f"./data/downloads/raw/gallery_dl/"
+    
+    #fmt: off
     gdl_download = [
         "gallery-dl",
         "--filename", filename_template,
@@ -359,6 +358,8 @@ async def download_ig_photos(
         "--directory", output_dir,
         url
     ]
+    #fmt: on
+
     try:
         logger.debug("Initializing gallery-dl subprocess")
         gdl_sys_out = await run_cmd_cancellable(
@@ -366,17 +367,14 @@ async def download_ig_photos(
         )
 
         # filenames returned in byte string with newlines
-        filenames = gdl_sys_out.decode('UTF-8').splitlines()
+        filenames = gdl_sys_out.decode("UTF-8").splitlines()
 
-        return {
-            "success": True,
-            "file_paths": filenames
-        }
+        return {"success": True, "file_paths": filenames}
 
     except asyncio.CancelledError:
         logger.debug("download_ig_photos task was cancelled")
         for part_file in glob.glob(
-                os.path.join(output_dir, f"{uid}_*_{interactionid}*")
+            os.path.join(output_dir, f"{uid}_*_{interactionid}*")
         ):
             try:
                 logger.debug("Removing the cached/part files, if any")
@@ -389,7 +387,7 @@ async def download_ig_photos(
         raw_err = str(e)
         logger.warning(f"gallery-dl failed for {url}: {raw_err}")
         for part_file in glob.glob(
-                os.path.join(output_dir, f"{uid}_*_{interactionid}*")
+            os.path.join(output_dir, f"{uid}_*_{interactionid}*")
         ):
             try:
                 logger.debug("Removing the cached/part files, if any")
@@ -398,28 +396,22 @@ async def download_ig_photos(
                 logger.warning(f"Could not remove the file : {part_file}")
                 pass
         if any(
-                keyword in raw_err.lower()
-                for keyword in ["no such file", "failed to load", "filenotfound"]
+            keyword in raw_err.lower()
+            for keyword in ["no such file", "failed to load", "filenotfound"]
         ):
             error_msg = "Failed to resolve cookies.txt file path"
-        elif any(
-                keyword in raw_err.lower()
-                for keyword in ["http redirect", "login"]
-        ):
+        elif any(keyword in raw_err.lower() for keyword in ["http redirect", "login"]):
             error_msg = (
                 "Post is private, age-restricted, or blocked by Instagram login."
                 "(Cookies are either invalidated or don't have sufficient auth)"
             )
-        elif any(
-                keyword in raw_err.lower()
-                for keyword in ["404", "not found"]
-        ):
+        elif any(keyword in raw_err.lower() for keyword in ["404", "not found"]):
             error_msg = (
                 "Post not found (it may have been deleted, or source is incorrect)."
             )
         elif any(
-                keyword in raw_err.lower()
-                for keyword in ["429", "retry", "too many requests"]
+            keyword in raw_err.lower()
+            for keyword in ["429", "retry", "too many requests"]
         ):
             error_msg = "Requests are being rate-limited. Try again later."
         else:
@@ -437,11 +429,8 @@ async def download_ig_photos(
             except OSError:
                 logger.exception(f"Could not remove the file: {part_file}")
 
-        return {
-            "success": False,
-            "aborted": False,
-            "error": str(e)
-        }
+        return {"success": False, "aborted": False, "error": str(e)}
+
 
 async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
     stop_event = asyncio.Event()
@@ -472,8 +461,7 @@ async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
 
         logger.debug("Preparing attachments for discord embed")
         attachments = [
-            discord.File(final_file)
-            for final_file, raw_file in output_files
+            discord.File(final_file) for final_file, raw_file in output_files
         ]
         logger.debug("Replacing the original messaage with the attachments")
         await interaction.edit_original_response(
@@ -483,10 +471,6 @@ async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
     except asyncio.CancelledError:
         logger.warning(
             f"Task aborted! By @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
-        )
-        await interaction.edit_original_response(
-            content=f":warning: Task aborted by user.",
-            view=SimpleLinkUi(url),
         )
 
     except asyncio.TimeoutError:
@@ -510,7 +494,6 @@ async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
 
     finally:
         logger.debug("Clearing the download directory of the request")
-        download_directory = f"./data/downloads/raw/gallery_dl/{interaction.user.id}_{interaction.id}"
         if output_files:
             for ftuple in output_files:
                 for fpath in ftuple:
@@ -518,6 +501,7 @@ async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
                         os.remove(fpath)
                     except FileNotFoundError:
                         pass
+
 
 async def download_and_compress_insta_posts(
     url: str,
@@ -533,7 +517,6 @@ async def download_and_compress_insta_posts(
         nonlocal output_files
 
         result = await download_ig_photos(url, uid, req_id, stop_event)
-
 
         if result.get("aborted") or stop_event.is_set():
             raise asyncio.CancelledError("Download aborted by user")
@@ -560,9 +543,7 @@ async def download_and_compress_insta_posts(
                     await on_compress_start()
                     compression_needed = True
 
-                file_name = "_".join(
-                            str(os.path.basename(raw_file)).split("_")[1:-1]
-                        )
+                file_name = "_".join(str(os.path.basename(raw_file)).split("_")[1:-1])
                 file_ext = os.path.splitext(raw_file)[1].lower().lstrip(".")
                 output_file_path = (
                     f"./data/downloads/compressed/gallery_dl/"
@@ -593,9 +574,11 @@ async def download_and_compress_insta_posts(
 
         # Remove raw and compressed files in case of failure
         if output_files:
-            for fpth in output_files:
-                try:
-                    os.remove(fpth)
-                except FileNotFoundError:
-                    pass
+            for ftuple in output_files:
+                for fpath in ftuple:
+                    try:
+                        os.remove(fpath)
+                    except FileNotFoundError:
+                        pass
+
         raise

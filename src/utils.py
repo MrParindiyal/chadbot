@@ -158,6 +158,7 @@ class CancelButtonUi(discord.ui.View):
         self.owner_id = owner_id
         self.stop_event = stop_event
         self.url = url
+        self.aborted_via_button = False
         self.add_item(
             discord.ui.Button(
                 label="🔗Source", style=discord.ButtonStyle.grey, url=self.url
@@ -178,9 +179,16 @@ class CancelButtonUi(discord.ui.View):
         if (is_admin or is_approved) or interaction.user.id == self.owner_id:
             # requesting party is verified
             self.stop_event.set()
+            self.aborted_via_button = True
+
             button.disabled = True
             button.label = "Aborting..."
-            await interaction.response.edit_message(view=self)
+
+            await interaction.response.edit_message(
+                content=":warning: Task aborted by user.",
+                embed=None,
+                view=SimpleLinkUi(self.url),
+            )
             self.stop()
 
         else:
