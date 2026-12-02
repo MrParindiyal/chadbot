@@ -171,7 +171,7 @@ async def compressor(
             "-bufsize", f"{int(video_bitrate * 1.2 // 1000)}k",
             "-preset", "veryfast",
             "-vf", v_filter,
-            "-threads", "0", 
+            "-threads", "0",
             "-pass", "1",
             "-passlogfile", passlog_prefix,
             "-an", "-f",
@@ -297,7 +297,7 @@ async def download_and_compress(
             download_ig_media, url, uid, req_id, stop_event
         )
 
-        if result.get("aborted") or stop_event.is_set():
+        if result.get("aborted", None) or stop_event.is_set():
             raise asyncio.CancelledError("Download aborted by user")
 
         if not result["success"]:
@@ -330,4 +330,272 @@ async def download_and_compress(
 
         if raw_file and os.path.exists(raw_file):
             os.remove(raw_file)
+        raise
+
+# ============================ #
+# CODE BLOCK FOR INSTA POSTS
+# ============================ #
+async def download_ig_photos(
+    url: str,
+    uid: int,
+    interactionid: int,
+    stop_event: asyncio.Event | None,
+    output_dir: str = "./data/downloads/raw/gallery_dl"
+) -> dict:
+
+    os.makedirs(output_dir, exist_ok=True)
+    parsed_url = urllib.parse.urlparse(url)
+    query_param = urllib.parse.parse_qs(parsed_url.query)
+    target_index = query_param.get("img_index", [""])[0]
+
+    # the media_id and extension are filled up by gallery-dl's extractor for instagram
+    filename_template = f"{uid}_" + "{media_id}" + f"_{interactionid}" + ".{extension}"
+    output_dir = f"./data/downloads/raw/gallery_dl/"
+    gdl_download = [
+        "gallery-dl",
+        "--filename", filename_template,
+        "--range", target_index,
+        "--config-toml", "./gallery-dl/gdl-conf.toml",
+        "--directory", output_dir,
+        url
+    ]
+    try:
+        logger.debug("Initializing gallery-dl subprocess")
+        gdl_sys_out = await run_cmd_cancellable(
+            gdl_download, stop_event=stop_event, capture_stdout=True, timeout=60
+        )
+
+        # filenames returned in byte string with newlines
+        filenames = gdl_sys_out.decode('UTF-8').splitlines()
+
+        return {
+            "success": True,
+            "file_paths": filenames
+        }
+
+    except asyncio.CancelledError:
+        logger.debug("download_ig_photos task was cancelled")
+        for part_file in glob.glob(
+                os.path.join(output_dir, f"{uid}_*_{interactionid}*")
+        ):
+            try:
+                logger.debug("Removing the cached/part files, if any")
+                os.remove(part_file)
+            except OSError:
+                logger.exception(f"Could not remove the file : {part_file}")
+                pass
+        raise
+    except RuntimeError as e:
+        raw_err = str(e)
+        logger.warning(f"gallery-dl failed for {url}: {raw_err}")
+        for part_file in glob.glob(
+                os.path.join(output_dir, f"{uid}_*_{interactionid}*")
+        ):
+            try:
+                logger.debug("Removing the cached/part files, if any")
+                os.remove(part_file)
+            except OSError:
+                logger.warning(f"Could not remove the file : {part_file}")
+                pass
+        if any(
+                keyword in raw_err.lower()
+                for keyword in ["no such file", "failed to load", "filenotfound"]
+        ):
+            error_msg = "Failed to resolve cookies.txt file path"
+        elif any(
+                keyword in raw_err.lower()
+                for keyword in ["http redirect", "login"]
+        ):
+            error_msg = (
+                "Post is private, age-restricted, or blocked by Instagram login."
+                "(Cookies are either invalidated or don't have sufficient auth)"
+            )
+        elif any(
+                keyword in raw_err.lower()
+                for keyword in ["404", "not found"]
+        ):
+            error_msg = (
+                "Post not found (it may have been deleted, or source is incorrect)."
+            )
+        elif any(
+                keyword in raw_err.lower()
+                for keyword in ["429", "retry", "too many requests"]
+        ):
+            error_msg = "Requests are being rate-limited. Try again later."
+        else:
+            error_msg = "Failed to download post. Check logs for more info."
+        return {"success": False, "aborted": False, "error": error_msg}
+
+    except Exception as e:
+        logger.exception("Exception raised while downloading insta post")
+        for part_file in glob.glob(
+            os.path.join(output_dir, f"{uid}_*_{interactionid}*")
+        ):
+            try:
+                logger.debug("Removing the cached/part files, if any")
+                os.remove(part_file)
+            except OSError:
+                logger.exception(f"Could not remove the file: {part_file}")
+
+        return {
+            "success": False,
+            "aborted": False,
+            "error": str(e)
+        }
+
+async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
+    stop_event = asyncio.Event()
+    cancel_view = CancelButtonUi(interaction.user.id, stop_event, url)
+
+    await interaction.edit_original_response(
+        content=f"{EMOJIS["loading"]} Downloading request...", view=cancel_view
+    )
+
+    async def notify_compression():
+        logger.debug("Compressing a file")
+        await interaction.edit_original_response(
+            content=f"{EMOJIS["catJam"]} File too big, compressing... {EMOJIS["loading"]}",
+            view=cancel_view,
+        )
+
+    output_files = None
+    try:
+        logger.debug("Downloading the instagram post")
+        output_files = await download_and_compress_insta_posts(
+            url=url,
+            uid=interaction.user.id,
+            req_id=interaction.id,
+            stop_event=stop_event,
+            on_compress_start=notify_compression,
+            timeout=200,
+        )
+
+        logger.debug("Preparing attachments for discord embed")
+        attachments = [
+            discord.File(final_file)
+            for final_file, raw_file in output_files
+        ]
+        logger.debug("Replacing the original messaage with the attachments")
+        await interaction.edit_original_response(
+            content=None, attachments=attachments, view=SimpleLinkUi(url)
+        )
+
+    except asyncio.CancelledError:
+        logger.warning(
+            f"Task aborted! By @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
+        )
+        await interaction.edit_original_response(
+            content=f":warning: Task aborted by user.",
+            view=SimpleLinkUi(url),
+        )
+
+    except asyncio.TimeoutError:
+        logger.warning(
+            f"Compressor timed out! {url} by @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
+        )
+        await interaction.edit_original_response(
+            content=f":x: Compressor timed out", view=SimpleLinkUi(url)
+        )
+
+    except RuntimeError as e:
+        await interaction.edit_original_response(
+            content=f":x: {e}", view=SimpleLinkUi(url)
+        )
+
+    except Exception as e:
+        logger.exception(f"Failed to send the file. {str(e)[:100]}")
+        await interaction.edit_original_response(
+            content=f":x: Processing Failed :( {str(e)[:75]}", view=SimpleLinkUi(url)
+        )
+
+    finally:
+        logger.debug("Clearing the download directory of the request")
+        download_directory = f"./data/downloads/raw/gallery_dl/{interaction.user.id}_{interaction.id}"
+        if output_files:
+            for ftuple in output_files:
+                for fpath in ftuple:
+                    try:
+                        os.remove(fpath)
+                    except FileNotFoundError:
+                        pass
+
+async def download_and_compress_insta_posts(
+    url: str,
+    uid: int,
+    req_id: int,
+    stop_event: asyncio.Event,
+    on_compress_start: Callable[[], Awaitable[None]],
+    timeout: float = 200,
+) -> list[tuple[str, str]]:
+    output_files = []
+
+    async def _pipeline():
+        nonlocal output_files
+
+        result = await download_ig_photos(url, uid, req_id, stop_event)
+
+
+        if result.get("aborted") or stop_event.is_set():
+            raise asyncio.CancelledError("Download aborted by user")
+
+        if not result["success"]:
+            raise RuntimeError(result["error"])
+
+        raw_files = result["file_paths"]
+
+        # compression flag to notify only once
+        compression_needed = False
+        DISCORD_UPLOAD_LIMIT = 20
+
+        for raw_file in raw_files:
+            file_size = os.path.getsize(raw_file) / (1024 * 1024)
+
+            # if file size less than discord
+            if file_size < DISCORD_UPLOAD_LIMIT:
+                output_files.append((raw_file, raw_file))
+
+            # compress the file otherwise
+            else:
+                if not compression_needed:
+                    await on_compress_start()
+                    compression_needed = True
+
+                file_name = "_".join(
+                            str(os.path.basename(raw_file)).split("_")[1:-1]
+                        )
+                file_ext = os.path.splitext(raw_file)[1].lower().lstrip(".")
+                output_file_path = (
+                    f"./data/downloads/compressed/gallery_dl/"
+                    + f"{uid}_{file_name}.compressed_{req_id}"
+                    + f".{file_ext}"
+                )
+
+                # use existing compression algorithm for video file
+                if file_ext in {"mp4", "mkv", "webm", "mov"}:
+                    compressed_file = await compressor(
+                        raw_file, output_file=output_file_path, stop_event=stop_event
+                    )
+
+                    output_files.append((compressed_file, raw_file))
+                # if by any chance image size > DISCORD_UPLOAD_LIMIT, do not compress
+                # ostrich algorithm goes brrrr...
+                else:
+                    logger.error(f"Image file size > 20, for url: {url}")
+                    output_files.append((raw_file, raw_file))
+
+        return output_files
+
+    try:
+        logger.debug("Passing through compression pipeline")
+        return await asyncio.wait_for(_pipeline(), timeout=timeout)
+    except (asyncio.TimeoutError, asyncio.CancelledError):
+        stop_event.set()
+
+        # Remove raw and compressed files in case of failure
+        if output_files:
+            for fpth in output_files:
+                try:
+                    os.remove(fpth)
+                except FileNotFoundError:
+                    pass
         raise

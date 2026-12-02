@@ -4,8 +4,10 @@ todo.md
 actual.env
 .venv
 .vscode
-test/*
+tests/*
 *.log
 *.log.*
 __config.py
-data/downloads/stage1/
+data/downloads/
+cookies.txt
+.idea
