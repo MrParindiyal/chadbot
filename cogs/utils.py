@@ -40,19 +40,19 @@ class Utility(commands.Cog):
     @app_commands.command(name="info", description="Get some info and stats")
     async def info(self, interaction: discord.Interaction):
         latency_ms = round(self.bot.latency * 1000, 2)
-        await interaction.response.send_message(f"""
-        Latency : {latency_ms} ms [Latency between a HEARTBEAT and a HEARTBEAT_ACK]
-        Version : {VERSION_INFO}
-        Max_upload : {interaction.filesize_limit / (1024*1024)}MB ({interaction.filesize_limit}B)
-        Server_members : {interaction.guild.member_count}
-        """)
+        await interaction.response.send_message(
+            f"- Latency : {latency_ms} ms [Latency between a HEARTBEAT and a HEARTBEAT_ACK]\n"
+            f"- Version : {VERSION_INFO}\n"
+            f"- Max_upload : {interaction.filesize_limit / (1024*1024)} MB ({interaction.filesize_limit} B)\n"
+            f"- Server_members : {interaction.guild.member_count}"
+        )
 
     @app_commands.command(name="ask", description="Ask questions to the AI underlords")
     @app_commands.describe(text="Type your question here")
     async def ask(self, interaction: discord.Interaction, text: str):
-        if len(text) > 500:
+        if len(text) > 1024:
             await interaction.response.send_message(
-                "Your question must be under 500 characters.",
+                "Your question must be under 1000 characters.",
                 ephemeral=True,
                 delete_after=10,
             )
@@ -69,9 +69,9 @@ class Utility(commands.Cog):
     )
     @app_commands.describe(text="Type your query here")
     async def search(self, interaction: discord.Interaction, text: str):
-        if len(text) > 500:
+        if len(text) > 1024:
             await interaction.response.send_message(
-                "Your question must be under 500 characters.",
+                "Your question must be under 1000 characters.",
                 ephemeral=True,
                 delete_after=10,
             )
