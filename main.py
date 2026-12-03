@@ -25,11 +25,17 @@ console_handler.setFormatter(formatter)
 logger.addHandler(file_handler)
 logger.addHandler(console_handler)
 
-logging.getLogger("urllib3").setLevel(logging.WARNING)
-logging.getLogger("asyncio").setLevel(logging.WARNING)
-logging.getLogger("werkzeug").setLevel(logging.WARNING)
-logging.getLogger("discord.client").setLevel(logging.WARNING)
-logging.getLogger("filelock").setLevel(logging.WARNING)
+warn_modules = [
+    "asyncio",
+    "discord.client",
+    "filelock",
+    "httpcore2",
+    "urllib3",
+    "werkzeug",
+]
+
+for module in warn_modules:
+    logging.getLogger(module).setLevel(logging.WARNING)
 
 
 class DiscordConnectionTracebackFilter(logging.Filter):
