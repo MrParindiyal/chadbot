@@ -1,9 +1,7 @@
-VERSION_INFO = "2.6.3"
+import tomllib
 
-WHATS_NEW = """
-- [FEAT] Cancel ongoing download / compression.
-- [FEAT] Auto-cancel tasks exceeding 180 seconds (200 for slash command).
-- [DEV] `/info` for basic stats.
+with open("./pyproject.toml", "rb") as f:
+    CONFIGS = tomllib.load(f)
 
-- [TODO] Migration to `filesize_limit` to dynamically adjust for boosted servers, or future changes in Discord API.
-"""
+VERSION_INFO = CONFIGS["project"]["version"]
+WHATS_NEW = CONFIGS["project"]["whats_new"]

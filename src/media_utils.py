@@ -348,7 +348,7 @@ async def download_ig_photos(
     # the media_id and extension are filled up by gallery-dl's extractor for instagram
     filename_template = f"{uid}_" + "{media_id}" + f"_{interactionid}" + ".{extension}"
     output_dir = f"./data/downloads/raw/gallery_dl/"
-    
+
     #fmt: off
     gdl_download = [
         "gallery-dl",

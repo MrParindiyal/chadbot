@@ -1,6 +1,6 @@
 [project]
 name = "chadbot"
-version = "2.6.3"
+version = "2.6.4"
 requires-python = ">=3.14"
 dependencies = [
     "aiolimiter>=1.3.0",
@@ -17,6 +17,14 @@ dependencies = [
     "urlextract>=1.10.0",
     "yt-dlp[curl-cffi,default]>=2026.10.26",
 ]
+whats_new="""
+- [FEAT] New `insta_post` command to share images/videos from post-like URLs, through `gallery-dl` 
+- [DEV] Cancellation handling moved to Cancel button
+- [DEV] Move `version` and `what's new` data to `pyproject.toml`
+
+- [TODO] Import `insta_post` features to message listener
+- [TODO] Migration to `filesize_limit` to dynamically adjust for boosted servers, or future changes in Discord API.
+"""
 
 [tool.black]
 target-version = ["py312"]
