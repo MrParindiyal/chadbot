@@ -218,7 +218,7 @@ async def compressor(
         return output_file
 
 
-async def bg_extractor(interaction: discord.Interaction, url: str):
+async def bg_extractor(interaction: discord.Interaction, url: str, mark_spoiler: bool):
     stop_event = asyncio.Event()
     cancel_view = CancelButtonUi(interaction.user.id, stop_event, url)
 
@@ -245,7 +245,9 @@ async def bg_extractor(interaction: discord.Interaction, url: str):
         )
 
         await interaction.edit_original_response(
-            content=None, attachments=[discord.File(final_file)], view=SimpleLinkUi(url)
+            content=None,
+            attachments=[discord.File(final_file, spoiler=mark_spoiler)],
+            view=SimpleLinkUi(url),
         )
 
     except asyncio.CancelledError:
@@ -432,7 +434,9 @@ async def download_ig_photos(
         return {"success": False, "aborted": False, "error": str(e)}
 
 
-async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
+async def bg_extractor_insta_post(
+    interaction: discord.Interaction, url: str, mark_spoiler: bool
+):
     stop_event = asyncio.Event()
     cancel_view = CancelButtonUi(interaction.user.id, stop_event, url)
 
@@ -461,7 +465,8 @@ async def bg_extractor_insta_post(interaction: discord.Interaction, url: str):
 
         logger.debug("Preparing attachments for discord embed")
         attachments = [
-            discord.File(final_file) for final_file, raw_file in output_files
+            discord.File(final_file, spoiler=mark_spoiler)
+            for final_file, raw_file in output_files
         ]
         logger.debug("Replacing the original messaage with the attachments")
         await interaction.edit_original_response(

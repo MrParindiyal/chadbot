@@ -1,6 +1,6 @@
 [project]
 name = "chadbot"
-version = "2.6.5"
+version = "2.6.6"
 requires-python = ">=3.14"
 dependencies = [
     "aiolimiter>=1.3.0",
@@ -19,9 +19,10 @@ dependencies = [
 ]
 whats_new="""
 - [FEAT] New `insta_post` command to share images/videos from post-like URLs, through `gallery-dl` 
+- [FEAT] Optional spoiler flag for `insta` and `insta_post`
+- [FEAT] Keywords to ignore, mark spoiler and disable deletion for auto downloads (`NODL`, `KEEP`, `SPOILER`)
 - [FEAT] Increased character limit to 1k for `ask` and `search` commands
-- [DEV] Cancellation handling moved to Cancel button
-- [DEV] Move `version` and `what's new` data to `pyproject.toml`
+- [DEV] Cleaner handling for setting multiple modules' log level 
 
 - [TODO] Import `insta_post` features to message listener
 - [TODO] Migration to `filesize_limit` to dynamically adjust for boosted servers, or future changes in Discord API.

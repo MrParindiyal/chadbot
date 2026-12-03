@@ -85,18 +85,22 @@ class Utility(commands.Cog):
         await interaction.edit_original_response(content=response)
 
     @app_commands.command(name="insta", description="Share reels from Instagram")
-    @app_commands.describe(link="Reel link to share")
-    async def insta(self, interaction: discord.Interaction, link: str):
+    @app_commands.describe(link="Reel link to share", spoiler="Mark media as spoiler?")
+    async def insta(
+        self, interaction: discord.Interaction, link: str, spoiler: bool = False
+    ):
         await interaction.response.send_message(content=f":white_check_mark: Queued!")
 
-        asyncio.create_task(bg_extractor(interaction, link))
+        asyncio.create_task(bg_extractor(interaction, link, spoiler))
 
     @app_commands.command(name="insta_post", description="Share posts from Instagram")
-    @app_commands.describe(link="Post link to share")
-    async def insta_post(self, interaction: discord.Interaction, link: str):
+    @app_commands.describe(link="Post link to share", spoiler="Mark media as spoiler?")
+    async def insta_post(
+        self, interaction: discord.Interaction, link: str, spoiler: bool = False
+    ):
         await interaction.response.send_message(content=f":white_check_mark: Queued!")
 
-        asyncio.create_task(bg_extractor_insta_post(interaction, link))
+        asyncio.create_task(bg_extractor_insta_post(interaction, link, spoiler))
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
@@ -114,12 +118,25 @@ class Utility(commands.Cog):
                 return
 
             url = links[0]
+            mark_as_spoiler = False
+            keep = False
 
             urldata = tldextract.extract(url)
             if urldata.domain in IGNORE_DOMAINS:
                 return
 
             message_content = message_content.replace(url, "")
+
+            if "NODL" in message_content:
+                return
+
+            if "KEEP" in message_content:
+                message_content = message_content.replace("KEEP", "")
+                keep = True
+
+            if "SPOILER" in message_content:
+                message_content = message_content.replace("SPOILER", "")
+                mark_as_spoiler = True
 
             author = message.author
             stop_event = asyncio.Event()
@@ -151,12 +168,12 @@ class Utility(commands.Cog):
 
                 updated_embed = create_media_embed(author, None, message_content)
                 await ack.edit(
-                    attachments=[discord.File(final_file)],
+                    attachments=[discord.File(final_file, spoiler=mark_as_spoiler)],
                     embed=updated_embed,
                     view=SimpleLinkUi(url),
                 )
-
-                await message.delete()
+                if not keep:
+                    await message.delete()
 
             except asyncio.CancelledError:
                 logger.warning(
