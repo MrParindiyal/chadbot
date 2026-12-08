@@ -4,7 +4,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 import logging
-from src.__version__ import *
+from src.__metadata__ import *
 from src.config import EMOJIS, IGNORE_DOMAINS
 from src.gemini import *
 from src.media_utils import bg_extractor, download_and_compress, bg_extractor_insta_post

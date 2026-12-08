@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
 todo.md
-actual.env
+*.env
 .venv
 .vscode
 tests/*
@@ -9,5 +9,5 @@ tests/*
 *.log.*
 __config.py
 data/downloads/
-cookies.txt
+*cookies.txt*
 .idea
