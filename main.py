@@ -4,6 +4,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from google.genai.errors import APIError, ClientError
+from src.__metadata__ import STATUS, STREAM_URL
 from src.wordy import WordyGame
 import logging
 from logging.handlers import RotatingFileHandler
@@ -67,7 +68,7 @@ class CustomBot(commands.Bot):
         intents.members = True
         intents.message_content = True
         intents.messages = True
-        game_activity = discord.Game(name="with your Mom 😇")
+        game_activity = discord.Streaming(name=f"{STATUS}", url=f"{STREAM_URL}")
 
         super().__init__(
             command_prefix="!",
