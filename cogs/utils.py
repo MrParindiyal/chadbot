@@ -145,9 +145,16 @@ class Utility(commands.Cog):
             content = f"{EMOJIS["loading"]} Attempting to download this..."
 
             updated_embed = create_media_embed(author, content, None)
-            ack = await message.reply(
-                mention_author=True, silent=True, embed=updated_embed, view=cancel_view
-            )
+            try:
+                ack = await message.reply(
+                    mention_author=True,
+                    silent=True,
+                    embed=updated_embed,
+                    view=cancel_view,
+                )
+            except discord.errors.Forbidden as e:
+                logger.warning(f"{str(e)} ({message.guild} #{message.channel})")
+                return
 
             async def notify_compression():
                 content_compression = f"{EMOJIS["catJam"]} File too big, compressing... {EMOJIS["loading"]}"

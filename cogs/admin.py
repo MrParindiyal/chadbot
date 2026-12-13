@@ -86,7 +86,9 @@ class Admin(commands.Cog):
             )
             return
 
-        if not is_user_approved(str(interaction.user.id)):
+        if not is_user_approved(str(interaction.user.id)) and (
+            interaction.user.id != interaction.guild.owner.id
+        ):
             await interaction.followup.send(
                 ":x: You do not have permission to use this command.", ephemeral=True
             )
