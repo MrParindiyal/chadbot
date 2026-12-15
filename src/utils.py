@@ -198,6 +198,18 @@ class CancelButtonUi(discord.ui.View):
             )
             return
 
+    async def on_error(
+        self, interaction: discord.Interaction, error: Exception, item: discord.ui.Item
+    ):
+        if isinstance(error, discord.errors.NotFound) and error.code == 10008:
+            logger.info(
+                "Ignoring deleted Discord message | guild=%s | channel=%s | item=%s",
+                interaction.guild.name if interaction.guild else "DM",
+                interaction.channel.name if interaction.channel else "Unknown",
+                getattr(item, "label", type(item).__name__),
+            )
+            return
+
 
 class SimpleLinkUi(discord.ui.View):
     def __init__(self, url: str):

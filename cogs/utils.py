@@ -156,6 +156,13 @@ class Utility(commands.Cog):
                 logger.warning(f"{str(e)} ({message.guild} #{message.channel})")
                 return
 
+            except discord.errors.HTTPException as e:
+                if e.code == 50035:
+                    logger.warning(
+                        f"{e.code}: {str(e.text)} ({message.guild} #{message.channel})"
+                    )
+                return
+
             async def notify_compression():
                 content_compression = f"{EMOJIS["catJam"]} File too big, compressing... {EMOJIS["loading"]}"
                 updated_embed = create_media_embed(author, content_compression, None)
