@@ -7,7 +7,12 @@ import logging
 from src.__metadata__ import *
 from src.config import EMOJIS, IGNORE_DOMAINS
 from src.gemini import *
-from src.media_utils import bg_extractor, download_and_compress, bg_extractor_insta_post
+from src.media_utils import (
+    bg_extractor,
+    download_and_compress,
+    bg_extractor_insta_post,
+    download_and_compress_insta_posts,
+)
 from src.utils import create_media_embed, CancelButtonUi, SimpleLinkUi
 import tldextract
 from typing import TYPE_CHECKING
@@ -180,7 +185,9 @@ class Utility(commands.Cog):
                     timeout=180,
                 )
 
-                updated_embed = create_media_embed(author, None, message_content)
+                updated_embed = create_media_embed(
+                    author, None, message_content.strip()
+                )
                 await ack.edit(
                     attachments=[discord.File(final_file, spoiler=mark_as_spoiler)],
                     embed=updated_embed,
@@ -188,6 +195,54 @@ class Utility(commands.Cog):
                 )
                 if not keep:
                     await message.delete()
+
+            except RuntimeError:
+                logger.info(f"yt-dlp failed, falling back to gallery-dl")
+                logger.debug(f"Editing response status")
+
+                updated_content = f"{EMOJIS["loading"]} Retrying with gallery-dl..."
+                updated_embed = create_media_embed(author, updated_content, None)
+                await ack.edit(embed=updated_embed, view=cancel_view)
+
+                logger.debug(f"Calling gallery-dl version")
+                try:
+                    output_files = await download_and_compress_insta_posts(
+                        url=url,
+                        uid=author.id,
+                        req_id=message.id,
+                        stop_event=stop_event,
+                        on_compress_start=notify_compression,
+                        timeout=200,
+                    )
+                except RuntimeError as e:
+                    raw_err = str(e)
+                    logger.warning(f"gallery-dl failed for {url}: {raw_err}")
+                    await ack.delete()
+                    return
+                logger.debug("Preparing attachments for discord embed")
+                attach = [
+                    discord.File(final_file, spoiler=mark_as_spoiler)
+                    for final_file, _ in output_files
+                ]
+
+                updated_embed = create_media_embed(
+                    author, None, message_content.strip()
+                )
+                await ack.edit(
+                    attachments=attach, embed=updated_embed, view=SimpleLinkUi(url)
+                )
+
+                if not keep:
+                    await message.delete()
+
+                logger.debug("Clearing the download directory of the request")
+                if output_files:
+                    for ftuple in output_files:
+                        for fpath in ftuple:
+                            try:
+                                os.remove(fpath)
+                            except FileNotFoundError:
+                                pass
 
             except asyncio.CancelledError:
                 logger.warning(
@@ -216,6 +271,7 @@ class Utility(commands.Cog):
                     delete_after=15,
                 )
             finally:
+                logger.debug("Clearing the download directory of the request")
                 for path in {raw_file, final_file}:
                     if path and os.path.exists(path):
                         try:
