@@ -6,7 +6,9 @@ import ratelimit
 
 load_dotenv()
 GEMINI_API = os.getenv("GEMINI_API")
-client = genai.Client(api_key=GEMINI_API)
+client = genai.Client(
+    api_key=GEMINI_API, http_options=types.HttpOptions(api_version="v1beta")
+)
 grounding_tool = types.Tool(google_search=types.GoogleSearch())
 
 config = types.GenerateContentConfig(
