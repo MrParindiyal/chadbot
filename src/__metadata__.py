@@ -1,6 +1,7 @@
+from src.config import PROJECT_ROOT
 import tomllib
 
-with open("./pyproject.toml", "rb") as f:
+with open(PROJECT_ROOT / "pyproject.toml", "rb") as f:
     CONFIGS = tomllib.load(f)
 
 VERSION_INFO = CONFIGS["project"]["version"]

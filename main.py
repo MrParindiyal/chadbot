@@ -4,14 +4,16 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 from google.genai.errors import APIError, ClientError
-from src.__metadata__ import STATUS, STREAM_URL
-from src.wordy import WordyGame
 import logging
 from logging.handlers import RotatingFileHandler
 import os
 from ratelimit import RateLimitException
+from src.__metadata__ import STATUS, STREAM_URL
+from src.wordy import WordyGame
+from src.config import COGS_DIR
 
 load_dotenv()
+
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -85,7 +87,8 @@ class CustomBot(commands.Bot):
         logger.info(f"Logged in successfully as {self.user} (ID: {self.user.id})")
 
     async def setup_hook(self):
-        for filename in os.listdir("./cogs"):
+
+        for filename in os.listdir(COGS_DIR):
             if filename.endswith(".py") and not filename.startswith("__"):
                 await self.load_extension(f"cogs.{filename[:-3]}")
         logger.info("Syncing slash commands...")

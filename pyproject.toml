@@ -1,6 +1,6 @@
 [project]
 name = "chadbot"
-version = "2.8.0"
+version = "2.8.1"
 requires-python = ">=3.14"
 dependencies = [
     "aiolimiter>=1.3.0",
@@ -28,8 +28,8 @@ stream_url="https://www.youtube.com/watch?v=dbEp4KtNRPs"
 # This string will be used when `/version` is used
 whats_new="""
 - [FEAT] Automatic downloads now fall back from yt-dlp to gallery-dl if media is not mp4 or requires cookies
-- [DEV] Improved logging messages for Missing Permission and Message Not Found
 - [DEV] Set Gemini API version as v1beta in HttpOptions for Gemini-2.5-Flash-Lite support
+- [DEV] Migrate from hard coded relative paths to pathlib.Path paths
 """
 
 [tool.black]

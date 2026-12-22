@@ -1,7 +1,12 @@
 from dotenv import load_dotenv
 import os
+from pathlib import Path
 
 load_dotenv()
+
+PROJECT_ROOT = Path(__file__).parent.parent
+COGS_DIR = PROJECT_ROOT / "cogs"
+DOWNLOADS_DIR = PROJECT_ROOT / "data" / "downloads"
 
 WORDY_TIMER = {"easy": 300, "medium": 180, "hard": 90}
 """

@@ -1,11 +1,7 @@
 from aiolimiter import AsyncLimiter
-import asyncio
-import discord
-import glob
-import json
-import logging
-import os
-from src.config import EMOJIS
+import asyncio, discord, glob
+import json, logging, os
+from src.config import EMOJIS, PROJECT_ROOT, DOWNLOADS_DIR
 from src.utils import run_cmd_cancellable, CancelButtonUi, SimpleLinkUi
 from typing import Callable, Awaitable
 import urllib.parse
@@ -22,7 +18,7 @@ def download_ig_media(
     uid: int,
     interactionid: int,
     stop_event: asyncio.Event | None,
-    output_dir: str = "./data/downloads/raw",
+    output_dir: str = str(DOWNLOADS_DIR / "raw"),
 ) -> dict:
 
     os.makedirs(output_dir, exist_ok=True)
@@ -111,7 +107,7 @@ def download_ig_media(
 async def compressor(
     input_file: str,
     target_size=19.6,
-    output_file="./data/downloads/compressed/out_compressed.mp4",
+    output_file: str = str(DOWNLOADS_DIR / "compressed" / "out_compressed.mp4"),
     stop_event: asyncio.Event | None = None,
 ) -> str:
     async with ratelimiter:
@@ -312,8 +308,8 @@ async def download_and_compress(
         file_name = "_".join(
             str(os.path.basename(raw_file)).removesuffix(".mp4").split("_")[1:-1]
         )
-        output_file_path = (
-            f"./data/downloads/compressed/{uid}_{file_name}.compressed_{req_id}.mp4"
+        output_file_path = str(
+            DOWNLOADS_DIR / "compressed" / f"{uid}_{file_name}.compressed_{req_id}.mp4"
         )
 
         compressed_file = await compressor(
@@ -339,7 +335,7 @@ async def download_ig_photos(
     uid: int,
     interactionid: int,
     stop_event: asyncio.Event | None,
-    output_dir: str = "./data/downloads/raw/gallery_dl",
+    output_dir: str = str(DOWNLOADS_DIR / "raw" / "gallery_dl"),
 ) -> dict:
 
     os.makedirs(output_dir, exist_ok=True)
@@ -349,14 +345,14 @@ async def download_ig_photos(
 
     # the media_id and extension are filled up by gallery-dl's extractor for instagram
     filename_template = f"{uid}_" + "{media_id}" + f"_{interactionid}" + ".{extension}"
-    output_dir = f"./data/downloads/raw/gallery_dl/"
+    output_dir = str(DOWNLOADS_DIR / "raw" / "gallery_dl/")
 
     #fmt: off
     gdl_download = [
         "gallery-dl",
         "--filename", filename_template,
         "--range", target_index,
-        "--config-toml", "./gallery-dl/gdl-conf.toml",
+        "--config-toml", str(PROJECT_ROOT/"gallery-dl"/"gdl-conf.toml"),
         "--directory", output_dir,
         url
     ]
@@ -551,7 +547,7 @@ async def download_and_compress_insta_posts(
                 file_name = "_".join(str(os.path.basename(raw_file)).split("_")[1:-1])
                 file_ext = os.path.splitext(raw_file)[1].lower().lstrip(".")
                 output_file_path = (
-                    f"./data/downloads/compressed/gallery_dl/"
+                    str(DOWNLOADS_DIR / "compressed" / "gallery_dl/")
                     + f"{uid}_{file_name}.compressed_{req_id}"
                     + f".{file_ext}"
                 )
