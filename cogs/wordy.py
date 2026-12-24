@@ -51,6 +51,12 @@ class Wordy(commands.Cog):
 
         channel = interaction.channel
 
+        if isinstance(channel, discord.DMChannel):
+            await interaction.response.send_message(
+                ":x: Cannot start new game in DMs! Sorry."
+            )
+            return
+
         if isinstance(channel, discord.PartialMessageable):
             channel = await interaction.guild.fetch_channel(channel.id)
 
