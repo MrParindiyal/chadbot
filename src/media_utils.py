@@ -217,6 +217,8 @@ async def compressor(
 async def bg_extractor(interaction: discord.Interaction, url: str, mark_spoiler: bool):
     stop_event = asyncio.Event()
     cancel_view = CancelButtonUi(interaction.user.id, stop_event, url)
+    guild = interaction.guild
+    channel = interaction.channel
 
     await interaction.edit_original_response(
         content=f"{EMOJIS["loading"]} Downloading request...", view=cancel_view
@@ -248,12 +250,12 @@ async def bg_extractor(interaction: discord.Interaction, url: str, mark_spoiler:
 
     except asyncio.CancelledError:
         logger.warning(
-            f"Task aborted! By @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
+            f"Task aborted! By @{interaction.user.display_name} in {guild if guild else "DMs"} #{channel if channel else "Unknown"}"
         )
 
     except asyncio.TimeoutError:
         logger.warning(
-            f"Compressor timed out! {url} by @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
+            f"Compressor timed out! {url} by @{interaction.user.display_name} in {guild if guild else "DMs"} #{channel if channel else "Unknown"}"
         )
         await interaction.edit_original_response(
             content=f":x: Compressor timed out", view=SimpleLinkUi(url)
@@ -435,6 +437,8 @@ async def bg_extractor_insta_post(
 ):
     stop_event = asyncio.Event()
     cancel_view = CancelButtonUi(interaction.user.id, stop_event, url)
+    guild = interaction.guild
+    channel = interaction.channel
 
     await interaction.edit_original_response(
         content=f"{EMOJIS["loading"]} Downloading request...", view=cancel_view
@@ -471,12 +475,12 @@ async def bg_extractor_insta_post(
 
     except asyncio.CancelledError:
         logger.warning(
-            f"Task aborted! By @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
+            f"Task aborted! By @{interaction.user.display_name} in {guild if guild else "DM"} #{channel if channel else "Unknown"}"
         )
 
     except asyncio.TimeoutError:
         logger.warning(
-            f"Compressor timed out! {url} by @{interaction.user.display_name} in {interaction.guild.name} #{interaction.channel.name}"
+            f"Compressor timed out! {url} by @{interaction.user.display_name} in {guild if guild else "DM"} #{channel if channel else "Unknown"}"
         )
         await interaction.edit_original_response(
             content=f":x: Compressor timed out", view=SimpleLinkUi(url)

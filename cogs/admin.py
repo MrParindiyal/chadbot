@@ -68,11 +68,11 @@ class Admin(commands.Cog):
         delete_others: bool = False,
     ):
         await interaction.response.defer(ephemeral=True)
-
+        channel = interaction.channel
         if interaction.guild is None:
             counter = 0
 
-            async for message in interaction.channel.history(limit=100):
+            async for message in channel.history(limit=100):
                 if counter >= amount:
                     break
 
@@ -101,15 +101,15 @@ class Admin(commands.Cog):
             )
             return
 
-        def check_message(msg):  # filter
+        def check_message(msg: discord.Message):  # filter
             if delete_others:
                 return True
             return msg.author == self.bot.user
 
         try:
-            deleted = await interaction.channel.purge(limit=amount, check=check_message)
+            deleted = await channel.purge(limit=amount, check=check_message)
             logger.info(
-                f"Purged {len(deleted)} messages in #{interaction.channel} (User: {interaction.user})"
+                f"Purged {len(deleted)} messages in #{channel} (User: {interaction.user})"
             )
             await interaction.followup.send(
                 f":white_check_mark: Successfully purged {len(deleted)} messages.",
@@ -122,7 +122,7 @@ class Admin(commands.Cog):
                 or e.code == 50034
             ):
                 logger.warning(
-                    f"Bulk delete restriction hit in #{interaction.channel}. Switching to manual deletion fallback."
+                    f"Bulk delete restriction hit in #{channel}. Switching to manual deletion fallback."
                 )
                 await interaction.followup.send(
                     ":warning: Bulk delete failed. Falling back to manual cleanup...",
@@ -130,7 +130,7 @@ class Admin(commands.Cog):
                 )
 
                 counter = 0
-                async for message in interaction.channel.history(limit=100):
+                async for message in channel.history(limit=100):
                     if counter >= amount:
                         break
 
@@ -139,7 +139,7 @@ class Admin(commands.Cog):
                         counter += 1
 
                 logger.info(
-                    f"Manual fallback complete in #{interaction.channel}. Deleted {counter} messages."
+                    f"Manual fallback complete in #{channel}. Deleted {counter} messages."
                 )
                 await interaction.followup.send(
                     f":white_check_mark: Fallback complete. Iteratively deleted {counter} messages.",
@@ -147,7 +147,7 @@ class Admin(commands.Cog):
                 )
             else:
                 logger.error(
-                    f"Unexpected HTTP error during purge in #{interaction.channel}: {e}",
+                    f"Unexpected HTTP error during purge in #{channel}: {e}",
                     exc_info=e,
                 )
                 await interaction.followup.send(
@@ -156,7 +156,7 @@ class Admin(commands.Cog):
 
         except discord.Forbidden:
             logger.warning(
-                f"Permission denied while attempting to purge #{interaction.channel} (Requested by {interaction.user})"
+                f"Permission denied while attempting to purge #{channel} (Requested by {interaction.user})"
             )
             await interaction.followup.send(
                 ":x: I don't have permission to delete messages in this channel.",

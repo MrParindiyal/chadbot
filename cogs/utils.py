@@ -45,11 +45,12 @@ class Utility(commands.Cog):
     @app_commands.command(name="info", description="Get some info and stats")
     async def info(self, interaction: discord.Interaction):
         latency_ms = round(self.bot.latency * 1000, 2)
+        guild = interaction.guild
         await interaction.response.send_message(
             f"- Latency : {latency_ms} ms [Latency between a HEARTBEAT and a HEARTBEAT_ACK]\n"
             f"- Version : {VERSION_INFO}\n"
             f"- Max_upload : {interaction.filesize_limit / (1024*1024)} MB ({interaction.filesize_limit} B)\n"
-            f"- Server_members : {interaction.guild.member_count}"
+            f"- Server_members : {guild.member_count if guild else "Only you buddy!"}"
         )
 
     @app_commands.command(name="ask", description="Ask questions to the AI underlords")
@@ -148,8 +149,10 @@ class Utility(commands.Cog):
             cancel_view = CancelButtonUi(author.id, stop_event, url)
 
             content = f"{EMOJIS["loading"]} Attempting to download this..."
-
+            guild = message.guild
+            channel = message.channel
             updated_embed = create_media_embed(author, content, None)
+
             try:
                 ack = await message.reply(
                     mention_author=True,
@@ -158,13 +161,15 @@ class Utility(commands.Cog):
                     view=cancel_view,
                 )
             except discord.errors.Forbidden as e:
-                logger.warning(f"{str(e)} ({message.guild} #{message.channel})")
+                logger.warning(
+                    f"{str(e)} ({guild if guild else "DM"} #{channel if channel else "Unknown"})"
+                )
                 return
 
             except discord.errors.HTTPException as e:
                 if e.code == 50035:
                     logger.warning(
-                        f"{e.code}: {str(e.text)} ({message.guild} #{message.channel})"
+                        f"{e.code}: {str(e.text)} ({guild if guild else "DM"} #{channel if channel else "Unknown"})"
                     )
                 return
 
@@ -246,12 +251,12 @@ class Utility(commands.Cog):
 
             except asyncio.CancelledError:
                 logger.warning(
-                    f"Task aborted! By @{author.display_name} in {message.guild.name} #{message.channel.name}"
+                    f"Task aborted! By @{author.display_name} in {guild if guild else "DM"} #{channel if channel else "Unknown"}"
                 )
                 await ack.edit(delete_after=15)
             except asyncio.TimeoutError:
                 logger.warning(
-                    f"Compressor timed out! {url} by @{author.display_name} in {message.guild.name} #{message.channel.name}"
+                    f"Compressor timed out! {url} by @{author.display_name} in {guild if guild else "DM"} #{channel if channel else "Unknown"}"
                 )
                 await ack.edit(
                     embed=create_media_embed(author, ":x: Operation timed out", None),

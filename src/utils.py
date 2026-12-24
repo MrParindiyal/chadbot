@@ -173,7 +173,11 @@ class CancelButtonUi(discord.ui.View):
     async def abort_download(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ):
-        is_admin = interaction.user.guild_permissions.administrator
+        is_admin = (
+            interaction.user.guild_permissions.administrator
+            if interaction.guild
+            else False
+        )
         is_approved = is_user_approved(interaction.user.id)
 
         if (is_admin or is_approved) or interaction.user.id == self.owner_id:
@@ -204,8 +208,8 @@ class CancelButtonUi(discord.ui.View):
         if isinstance(error, discord.errors.NotFound) and error.code == 10008:
             logger.info(
                 "Ignoring deleted Discord message | guild=%s | channel=%s | item=%s",
-                interaction.guild.name if interaction.guild else "DM",
-                interaction.channel.name if interaction.channel else "Unknown",
+                interaction.guild if interaction.guild else "DM",
+                interaction.channel if interaction.channel else "Unknown",
                 getattr(item, "label", type(item).__name__),
             )
             return
