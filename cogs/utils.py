@@ -9,9 +9,8 @@ from src.config import EMOJIS, IGNORE_DOMAINS
 from src.gemini import *
 from src.media_utils import (
     bg_extractor,
-    download_and_compress,
     bg_extractor_insta_post,
-    download_and_compress_insta_posts,
+    fetch_with_fallback,
 )
 from src.utils import create_media_embed, CancelButtonUi, SimpleLinkUi
 import tldextract
@@ -174,86 +173,55 @@ class Utility(commands.Cog):
                 return
 
             async def notify_compression():
+                if stop_event.is_set():
+                    return
                 content_compression = f"{EMOJIS["catJam"]} File too big, compressing... {EMOJIS["loading"]}"
                 updated_embed = create_media_embed(author, content_compression, None)
                 await ack.edit(embed=updated_embed, view=cancel_view)
 
-            raw_file, final_file = None, None
+            async def notify_retry():
+                if stop_event.is_set():
+                    return
+                content_retry = f"{EMOJIS["loading"]} Retrying with gallery-dl..."
+                updated_embed = create_media_embed(author, content_retry, None)
+                await ack.edit(embed=updated_embed, view=cancel_view)
+
+            output_files = []
 
             try:
-                final_file, raw_file = await download_and_compress(
+                output_files = await fetch_with_fallback(
                     url=url,
                     uid=author.id,
                     req_id=message.id,
                     stop_event=stop_event,
                     on_compress_start=notify_compression,
-                    timeout=180,
+                    on_retry=notify_retry,
+                    timeout=120,
                 )
 
                 updated_embed = create_media_embed(
                     author, None, message_content.strip()
                 )
+
+                attach = [
+                    discord.File(filepath, spoiler=mark_as_spoiler)
+                    for filepath, _ in output_files
+                ]
+
                 await ack.edit(
-                    attachments=[discord.File(final_file, spoiler=mark_as_spoiler)],
+                    attachments=attach,
                     embed=updated_embed,
                     view=SimpleLinkUi(url),
                 )
                 if not keep:
                     await message.delete()
 
-            except RuntimeError:
-                logger.info(f"yt-dlp failed, falling back to gallery-dl")
-                logger.debug(f"Editing response status")
-
-                updated_content = f"{EMOJIS["loading"]} Retrying with gallery-dl..."
-                updated_embed = create_media_embed(author, updated_content, None)
-                await ack.edit(embed=updated_embed, view=cancel_view)
-
-                logger.debug(f"Calling gallery-dl version")
-                try:
-                    output_files = await download_and_compress_insta_posts(
-                        url=url,
-                        uid=author.id,
-                        req_id=message.id,
-                        stop_event=stop_event,
-                        on_compress_start=notify_compression,
-                        timeout=200,
-                    )
-                except RuntimeError as e:
-                    raw_err = str(e)
-                    logger.warning(f"gallery-dl failed for {url}: {raw_err}")
-                    await ack.delete()
-                    return
-                logger.debug("Preparing attachments for discord embed")
-                attach = [
-                    discord.File(final_file, spoiler=mark_as_spoiler)
-                    for final_file, _ in output_files
-                ]
-
-                updated_embed = create_media_embed(
-                    author, None, message_content.strip()
-                )
-                await ack.edit(
-                    attachments=attach, embed=updated_embed, view=SimpleLinkUi(url)
-                )
-
-                if not keep:
-                    await message.delete()
-
-                logger.debug("Clearing the download directory of the request")
-                if output_files:
-                    for ftuple in output_files:
-                        for fpath in ftuple:
-                            try:
-                                os.remove(fpath)
-                            except FileNotFoundError:
-                                pass
-
             except asyncio.CancelledError:
                 logger.warning(
                     f"Task aborted! By @{author.display_name} in {guild if guild else "DM"} #{channel if channel else "Unknown"}"
                 )
-                await ack.edit(delete_after=15)
+                await ack.delete(delay=15)
+
             except asyncio.TimeoutError:
                 logger.warning(
                     f"Compressor timed out! {url} by @{author.display_name} in {guild if guild else "DM"} #{channel if channel else "Unknown"}"
@@ -263,22 +231,30 @@ class Utility(commands.Cog):
                     view=SimpleLinkUi(url),
                     delete_after=15,
                 )
-            except RuntimeError:
+
+            except RuntimeError as e:
+                logger.info(
+                    f"Both yt-dlp and gallery-dl failed for {url} in {guild if guild else "DM"} #{channel if channel else "Unknown"}"
+                )
                 await ack.delete()
+
             except discord.Forbidden:
                 await ack.edit(content=f"Missing permissions to delete message.")
+
             except discord.NotFound:
                 await ack.edit(content=f"Original URL message not found!")
+
             except Exception as e:
-                logger.exception(f"Failed to send the file.")
+                logger.exception(f"Failed to send the file. >> {e}")
                 await ack.edit(
-                    content=f":x: Something went wrong :( {str(e)[:75]}",
+                    content=f":x: Something went wrong :( {str(e)[:100]}",
                     delete_after=15,
                 )
+
             finally:
                 logger.debug("Clearing the download directory of the request")
-                for path in {raw_file, final_file}:
-                    if path and os.path.exists(path):
+                for ftuple in output_files:
+                    for path in ftuple:
                         try:
                             os.remove(path)
                         except FileNotFoundError:

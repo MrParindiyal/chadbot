@@ -207,7 +207,7 @@ class CancelButtonUi(discord.ui.View):
     ):
         if isinstance(error, discord.errors.NotFound) and error.code == 10008:
             logger.info(
-                "Ignoring deleted Discord message | guild=%s | channel=%s | item=%s",
+                "Ignoring deleted Discord message (on abort)| guild=%s | channel=%s | item=%s",
                 interaction.guild if interaction.guild else "DM",
                 interaction.channel if interaction.channel else "Unknown",
                 getattr(item, "label", type(item).__name__),

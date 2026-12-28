@@ -415,7 +415,7 @@ async def download_ig_photos(
         ):
             error_msg = "Requests are being rate-limited. Try again later."
         else:
-            error_msg = "Failed to download post. Check logs for more info."
+            error_msg = raw_err
         return {"success": False, "aborted": False, "error": error_msg}
 
     except Exception as e:
@@ -587,3 +587,35 @@ async def download_and_compress_insta_posts(
                         pass
 
         raise
+
+
+async def fetch_with_fallback(
+    url: str,
+    uid: int,
+    req_id: int,
+    stop_event: asyncio.Event,
+    on_compress_start: Callable[[], Awaitable[None]],
+    on_retry: Callable[[], Awaitable[None]],
+    timeout: int,
+) -> list[tuple[str, str]]:
+    try:
+        final_file, raw_file = await download_and_compress(
+            url=url,
+            uid=uid,
+            req_id=req_id,
+            stop_event=stop_event,
+            on_compress_start=on_compress_start,
+            timeout=timeout,
+        )
+        return [(final_file, raw_file)]
+
+    except RuntimeError:
+        await on_retry()
+        return await download_and_compress_insta_posts(
+            url=url,
+            uid=uid,
+            req_id=req_id,
+            stop_event=stop_event,
+            on_compress_start=on_compress_start,
+            timeout=timeout,
+        )

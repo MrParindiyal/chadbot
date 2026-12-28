@@ -84,6 +84,9 @@ class Admin(commands.Cog):
                 f":white_check_mark: Done! Deleted {counter} of my messages.",
                 ephemeral=True,
             )
+            logger.info(
+                f"Purged {counter} messages in #{channel if channel else "DM channel"} (User: {interaction.user})"
+            )
             return
 
         if not is_user_approved(str(interaction.user.id)) and (
