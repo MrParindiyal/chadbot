@@ -1,6 +1,6 @@
 [project]
 name = "chadbot"
-version = "2.8.2"
+version = "2.8.3"
 requires-python = ">=3.14"
 dependencies = [
     "aiolimiter>=1.3.0",
@@ -30,6 +30,7 @@ whats_new="""
 - [FEAT] Automatic downloads now fall back from yt-dlp to gallery-dl if media is not mp4 or requires cookies
 - [DEV] Improve handling for uncaught exceptions in gallery-dl retry
 - [DEV] Fix for residue files when gallery-dl fallback was initiated from a DM (or any uncaught exception) 
+- [CHORE] Update README.md 
 """
 
 [tool.black]
