@@ -209,7 +209,7 @@ class Utility(commands.Cog):
                 ]
 
                 await ack.edit(
-                    attachments=attach,
+                    attachments=attach[:10],
                     embed=updated_embed,
                     view=SimpleLinkUi(url),
                 )
@@ -244,10 +244,20 @@ class Utility(commands.Cog):
             except discord.NotFound:
                 await ack.edit(content=f"Original URL message not found!")
 
+            except discord.HTTPException as e:
+                logger.warning(f"{e.status}:{e.text}")
+                await ack.edit(
+                    content=f":x:Error >> HTTP{e.status} : {e.text}",
+                    embed=None,
+                    view=SimpleLinkUi(url),
+                    delete_after=15,
+                )
             except Exception as e:
                 logger.exception(f"Failed to send the file. >> {e}")
                 await ack.edit(
-                    content=f":x: Something went wrong :( {str(e)[:100]}",
+                    content=f":x: Something went wrong\n{str(e)[:100]}",
+                    embed=None,
+                    view=SimpleLinkUi(url),
                     delete_after=15,
                 )
 

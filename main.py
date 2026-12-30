@@ -60,7 +60,7 @@ class DiscordConnectionTracebackFilter(logging.Filter):
 for handler in logger.handlers:
     handler.addFilter(DiscordConnectionTracebackFilter())
 
-
+logger.info("".join(["=+=" * 20]))
 logger.info("Startin up...")
 
 

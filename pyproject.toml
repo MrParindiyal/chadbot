@@ -1,6 +1,6 @@
 [project]
 name = "chadbot"
-version = "2.8.3"
+version = "2.8.4"
 requires-python = ">=3.14"
 dependencies = [
     "aiolimiter>=1.3.0",
@@ -29,7 +29,7 @@ stream_url="https://www.youtube.com/watch?v=dbEp4KtNRPs"
 whats_new="""
 - [FEAT] Automatic downloads now fall back from yt-dlp to gallery-dl if media is not mp4 or requires cookies
 - [DEV] Improve handling for uncaught exceptions in gallery-dl retry
-- [DEV] Fix for residue files when gallery-dl fallback was initiated from a DM (or any uncaught exception) 
+- [DEV] Add only first 10 files from a post.
 - [CHORE] Update README.md 
 """
 

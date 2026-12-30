@@ -261,10 +261,16 @@ async def bg_extractor(interaction: discord.Interaction, url: str, mark_spoiler:
             content=f":x: Compressor timed out", view=SimpleLinkUi(url)
         )
 
-    except Exception as e:
-        logger.exception(f"Failed to send the file. {str(e)[:100]}")
+    except RuntimeError as e:
+        logger.warning(f"{e}")
         await interaction.edit_original_response(
-            content=f":x: Processing Failed :( {str(e)[:75]}", view=SimpleLinkUi(url)
+            content=f":x: {e}", view=SimpleLinkUi(url)
+        )
+
+    except Exception as e:
+        logger.exception(f"Failed to send the file. {str(e)[:150]}")
+        await interaction.edit_original_response(
+            content=f":x: Processing Failed\n{str(e)[:150]}", view=SimpleLinkUi(url)
         )
 
     finally:
@@ -470,7 +476,7 @@ async def bg_extractor_insta_post(
         ]
         logger.debug("Replacing the original messaage with the attachments")
         await interaction.edit_original_response(
-            content=None, attachments=attachments, view=SimpleLinkUi(url)
+            content=None, attachments=attachments[:10], view=SimpleLinkUi(url)
         )
 
     except asyncio.CancelledError:
@@ -490,11 +496,17 @@ async def bg_extractor_insta_post(
         await interaction.edit_original_response(
             content=f":x: {e}", view=SimpleLinkUi(url)
         )
-
+    except discord.HTTPException as e:
+        logger.warning(f"{e.status}:{e.text}")
+        await interaction.edit_original_response(
+            content=f":x:Error >> HTTP {e.status} : {e.text}",
+            embed=None,
+            view=SimpleLinkUi(url),
+        )
     except Exception as e:
         logger.exception(f"Failed to send the file. {str(e)[:100]}")
         await interaction.edit_original_response(
-            content=f":x: Processing Failed :( {str(e)[:75]}", view=SimpleLinkUi(url)
+            content=f":x: Processing Failed\n{str(e)[:100]}", view=SimpleLinkUi(url)
         )
 
     finally:
